@@ -1,16 +1,31 @@
-name: Notify main site on content push
+name: Notify shared publication service
 
 on:
   push:
     branches: [main]
+    paths: ['content/**']
+
+permissions: {}
+
+concurrency:
+  group: state-content-notification
+  cancel-in-progress: false
 
 jobs:
-  trigger:
+  notify:
+    if: vars.CMS_NOTIFICATIONS_ENABLED == 'true'
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
     steps:
-      - name: Trigger cms rebuild
-        uses: peter-evans/repository-dispatch@v3
+      - uses: actions/checkout@v6
         with:
-          token: ${{ secrets.MAIN_REPO_PAT }}
-          repository: breakthrough-india/cms
-          event-type: state-content-updated
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+      - name: Send repository-bound publication notification
+        run: node scripts/notify-main.mjs
+        env:
+          CMS_NOTIFY_URL: ${{ vars.CMS_NOTIFY_URL }}
